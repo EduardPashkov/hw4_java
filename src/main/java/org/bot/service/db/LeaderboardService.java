@@ -16,8 +16,8 @@ public class LeaderboardService {
   private final LeaderboardRepository repository;
 
   public void recordAnswer(Long userId, String displayName, boolean correct) {
-    LeaderboardEntry entry = repository.findById(userId)
-        .orElseGet(() -> new LeaderboardEntry(userId, displayName));
+    LeaderboardEntry entry =
+        repository.findById(userId).orElseGet(() -> new LeaderboardEntry(userId, displayName));
 
     entry.setDisplayName(displayName);
     entry.setTotalAnswers(entry.getTotalAnswers() + 1);

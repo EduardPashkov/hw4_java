@@ -12,8 +12,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class BotUserSession {
 
-  @Id
-  private Long userId;
+  @Id private Long userId;
 
   private Long chatId;
   private String username;

@@ -15,21 +15,20 @@ public class UserSessionService {
   private final BotUserSessionRepository repository;
 
   public BotUserSession getOrCreate(UserInfo user) {
-    return repository.findById(user.userId())
-        .map(session -> {
-          session.setChatId(user.chatId());
-          session.setUsername(user.username());
-          session.setFirstName(user.firstName());
-          return repository.save(session);
-        })
-        .orElseGet(() -> repository.save(
-            new BotUserSession(
-                user.userId(),
-                user.chatId(),
-                user.username(),
-                user.firstName()
-            )
-        ));
+    return repository
+        .findById(user.userId())
+        .map(
+            session -> {
+              session.setChatId(user.chatId());
+              session.setUsername(user.username());
+              session.setFirstName(user.firstName());
+              return repository.save(session);
+            })
+        .orElseGet(
+            () ->
+                repository.save(
+                    new BotUserSession(
+                        user.userId(), user.chatId(), user.username(), user.firstName())));
   }
 
   public BotUserSession get(Long userId) {

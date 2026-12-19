@@ -20,8 +20,10 @@ public class Bot implements LongPollingUpdateConsumer, SpringLongPollingBot {
   private final String botToken;
   private MainFlow mainFlow;
 
-
-  public Bot(TelegramClient telegramClient, @Value("${telegram.bot.token}") String botToken, MainFlow mainFlow) {
+  public Bot(
+      TelegramClient telegramClient,
+      @Value("${telegram.bot.token}") String botToken,
+      MainFlow mainFlow) {
     this.telegramClient = telegramClient;
     this.botToken = botToken;
     this.mainFlow = mainFlow;

@@ -12,8 +12,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class LeaderboardEntry {
 
-  @Id
-  private Long userId;
+  @Id private Long userId;
 
   private String displayName;
 

@@ -68,8 +68,7 @@ public class QuizFlow {
     session.setState(FlowState.QUIZ_AFTER_ANSWER);
     sessionService.save(session);
 
-    String feedback = (correct ? "Правильно!\n" : "Ошибка(\n")
-        + question.getExplanation();
+    String feedback = (correct ? "Правильно!\n" : "Ошибка(\n") + question.getExplanation();
 
     return new BotReply(feedback, getNextQuizVariants());
   }
