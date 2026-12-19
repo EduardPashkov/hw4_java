@@ -1,10 +1,9 @@
 package org.bot.service;
 
-import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.bot.service.Parts.jobPart.JobFlow;
 import org.bot.service.Parts.jobPart.JobStart;
-import org.bot.service.data.BotReply;
+import org.bot.service.Parts.leaderboardPart.LeaderboardFlow;
 import org.bot.service.Parts.newsPart.NewsFlow;
 import org.bot.service.Parts.newsPart.NewsStart;
 import org.bot.service.Parts.quizPart.QuizFlow;
@@ -13,59 +12,112 @@ import org.bot.service.Parts.startPart.BotStart;
 import org.bot.service.Parts.unknownPart.UnknownFlow;
 import org.bot.service.Parts.wikiPart.WikiFlow;
 import org.bot.service.Parts.wikiPart.WikiSart;
+import org.bot.service.data.BotReply;
+import org.bot.service.data.UserInfo;
+import org.bot.service.db.UserSessionService;
+import org.bot.service.db.data.BotUserSession;
+import org.bot.service.db.data.FlowState;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
-
-import java.util.List;
 
 @RequiredArgsConstructor
 @Component
 public class MainFlow {
-  @NonNull private BotStart botStart;
-  @NonNull private QuizFlow quizFlow;
-  @NonNull private QuizStart quizStart;
-  @NonNull private UnknownFlow unknownFlow;
-  @NonNull private NewsStart newsStart;
-  @NonNull private NewsFlow newsFlow;
-  @NonNull private WikiFlow wikiFlow;
-  @NonNull private WikiSart wikiSart;
-  @NonNull private JobStart jobStart;
-  @NonNull private JobFlow jobFlow;
 
-  private boolean lastWiki = false;
-  private boolean lastQuiz = false;
+  private final BotStart botStart;
+  private final QuizFlow quizFlow;
+  private final QuizStart quizStart;
+  private final UnknownFlow unknownFlow;
+  private final NewsStart newsStart;
+  private final NewsFlow newsFlow;
+  private final WikiFlow wikiFlow;
+  private final WikiSart wikiSart;
+  private final JobStart jobStart;
+  private final JobFlow jobFlow;
+  private final LeaderboardFlow leaderboardFlow;
+  private final UserSessionService sessionService;
 
-  public SendMessage takeInput(String input, long chatId) {
-    BotReply reply;
+  public SendMessage takeInput(String input, UserInfo user) {
+    BotUserSession session = sessionService.getOrCreate(user);
+    BotReply reply = route(input, user, session);
+    return createMessage(user.chatId(), reply);
+  }
 
-    switch (input) {
-      case "Квиз" -> reply = quizStart.startQuiz();
-      case "/start", "На главную" -> reply = botStart.start();
-      case "Следующий вопрос", "Хочу квиз" -> reply = quizFlow.getNextQuiz();
-      case "Новости" -> reply = newsStart.startNews();
-      case "Следующая новость", "Хочу новости" -> reply = newsFlow.getNextNews();
-      case "Вакансии" -> reply = jobStart.startJobs();
-      case "Хочу вакансии", "Следующая вакансия"  -> reply = jobFlow.getNextJob();
-      default -> {
-        if (input.equals("Запрос к Wiki") || input.equals("Еще запрос к Wiki")) {
-          reply = wikiSart.startWiki();
-        } else if (!input.trim().isEmpty() && lastWiki) {
-          reply = wikiFlow.wikiSearch(input);
-        } else if ((input.contains("A - ")
-                || input.contains("B - ")
-                || input.contains("C - ")
-                || input.contains("D - "))
-            && lastQuiz) {
-          reply = quizFlow.chekQuiz(input);
-        } else {
-          reply = unknownFlow.createReplyForUnknownInput();
-        }
-      }
+  private BotReply route(String input, UserInfo user, BotUserSession session) {
+    if (input.equals("/start") || input.equals("На главную")) {
+      reset(session);
+      return botStart.start();
     }
 
-    markLast(input);
+    if (input.equals("Квиз")) {
+      reset(session);
+      return quizStart.startQuiz();
+    }
 
-    return createMessage(chatId, reply);
+    if (input.equals("Новости")) {
+      reset(session);
+      return newsStart.startNews();
+    }
+
+    if (input.equals("Вакансии")) {
+      reset(session);
+      return jobStart.startJobs();
+    }
+
+    if (input.equals("Запрос к Wiki")) {
+      session.setState(FlowState.WIKI_WAIT_QUERY);
+      session.setCurrentQuizJson(null);
+      sessionService.save(session);
+      return wikiSart.startWiki();
+    }
+
+    if (input.equals("Таблица лидеров")) {
+      reset(session);
+      return leaderboardFlow.show();
+    }
+
+    if (input.equals("Следующий вопрос") || input.equals("Хочу квиз")) {
+      return quizFlow.getNextQuiz(user);
+    }
+
+    if (input.equals("Следующая новость") || input.equals("Хочу новости")) {
+      return newsFlow.getNextNews();
+    }
+
+    if (input.equals("Следующая вакансия") || input.equals("Хочу вакансии")) {
+      return jobFlow.getNextJob();
+    }
+
+    if (input.equals("Еще запрос к Wiki")) {
+      session.setState(FlowState.WIKI_WAIT_QUERY);
+      sessionService.save(session);
+      return wikiSart.startWiki();
+    }
+
+    if (session.getState() == FlowState.WIKI_WAIT_QUERY && !input.isBlank()) {
+      session.setState(FlowState.NONE);
+      sessionService.save(session);
+      return wikiFlow.wikiSearch(input);
+    }
+
+    if (session.getState() == FlowState.QUIZ_WAIT_ANSWER && isAnswer(input)) {
+      return quizFlow.checkQuiz(user, input);
+    }
+
+    return unknownFlow.createReplyForUnknownInput();
+  }
+
+  private boolean isAnswer(String input) {
+    return input.startsWith("A - ")
+        || input.startsWith("B - ")
+        || input.startsWith("C - ")
+        || input.startsWith("D - ");
+  }
+
+  private void reset(BotUserSession session) {
+    session.setState(FlowState.NONE);
+    session.setCurrentQuizJson(null);
+    sessionService.save(session);
   }
 
   private SendMessage createMessage(long chatId, BotReply reply) {
@@ -74,28 +126,5 @@ public class MainFlow {
         .text(reply.getText())
         .replyMarkup(reply.getAnswers())
         .build();
-  }
-
-  private void markLast(String input) {
-    if (isLast(input, List.of("Запрос к Wiki", "Еще запрос к Wiki"))) {
-      lastWiki = true;
-    } else {
-      lastWiki = false;
-    }
-
-    if (isLast(input, List.of("Хочу квиз", "Следующий вопрос"))) {
-      lastQuiz = true;
-    } else {
-      lastQuiz = false;
-    }
-  }
-
-  private boolean isLast(String input, List<String> answers) {
-    for (String answer : answers) {
-      if (input.equals(answer)) {
-        return true;
-      }
-    }
-    return false;
   }
 }

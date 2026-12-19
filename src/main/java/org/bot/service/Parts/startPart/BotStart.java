@@ -22,9 +22,16 @@ public class BotStart {
     KeyboardRow keyboardRow2 = new KeyboardRow(new KeyboardButton("Новости"));
     KeyboardRow keyboardRow3 = new KeyboardRow(new KeyboardButton("Запрос к Wiki"));
     KeyboardRow keyboardRow4 = new KeyboardRow(new KeyboardButton("Вакансии"));
+    KeyboardRow keyboardRow5 = new KeyboardRow(new KeyboardButton("Таблица лидеров"));
 
     return ReplyKeyboardMarkup.builder()
-        .keyboard(List.of(keyboardRow1, keyboardRow2, keyboardRow3, keyboardRow4))
+        .keyboard(List.of(
+            keyboardRow1,
+            keyboardRow2,
+            keyboardRow3,
+            keyboardRow4,
+            keyboardRow5
+        ))
         .resizeKeyboard(true)
         .oneTimeKeyboard(true)
         .build();
